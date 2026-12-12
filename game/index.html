@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lantern Deep — a maze of stone, fireflies and one glowing gate</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🏮%3C/text%3E%3C/svg%3E">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: Georgia, "Times New Roman", serif;
+    background: radial-gradient(1200px 700px at 50% -10%, #16324a 0%, #0a1626 55%, #050b16 100%);
+    color: #f3e5c3;
+    overflow: hidden;
+    user-select: none;
+  }
+  #app { height: 100vh; display: flex; flex-direction: column; padding: 12px 16px 14px; gap: 10px; }
+  header#hud {
+    display: flex; align-items: center; gap: 14px;
+    background: linear-gradient(180deg, rgba(28,52,78,.92), rgba(14,30,50,.92));
+    border: 1px solid #3d6184; border-radius: 14px;
+    padding: 8px 16px;
+    box-shadow: 0 6px 24px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,214,140,.18);
+  }
+  #brand { display: flex; align-items: baseline; gap: 10px; min-width: 250px; }
+  #brand .flame { font-size: 26px; filter: drop-shadow(0 0 8px #ffb347); }
+  #brand h1 { font-size: 27px; letter-spacing: 2px; color: #ffd98a; text-shadow: 0 0 14px rgba(255,170,60,.55); }
+  #levelName { font-size: 14px; font-style: italic; color: #9fc6d8; }
+  .stat {
+    flex: 1; text-align: center; background: rgba(6,16,30,.55);
+    border: 1px solid rgba(120,170,205,.35); border-radius: 10px; padding: 4px 6px 5px;
+  }
+  .stat .label { font-size: 11px; letter-spacing: 2.5px; color: #8fb8cc; text-transform: uppercase; font-family: Verdana, sans-serif; }
+  .stat .value { font-size: 25px; font-weight: bold; color: #ffe9b0; line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .stat .value small { font-size: 14px; color: #c9a86a; }
+  #oilWrap { flex: 1.25; }
+  #oilBarOuter { height: 12px; border-radius: 6px; background: #0a1a2c; border: 1px solid rgba(120,170,205,.4); overflow: hidden; margin-top: 5px; }
+  #oilBar { height: 100%; width: 100%; border-radius: 6px;
+    background: linear-gradient(90deg, #ff8c3a, #ffc95e, #ffe9a3);
+    box-shadow: 0 0 12px rgba(255,180,70,.8); transition: width .25s linear; }
+  main { flex: 1; display: flex; gap: 12px; min-height: 0; }
+  #stage {
+    position: relative; flex: 1; border-radius: 16px; overflow: hidden;
+    border: 1px solid #3d6184; box-shadow: 0 10px 34px rgba(0,0,0,.55), inset 0 0 0 3px rgba(0,0,0,.35);
+    background: #0a1828;
+  }
+  #mazeCanvas { display: block; width: 100%; height: 100%; cursor: pointer; }
+  aside#side {
+    width: 292px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .panel {
+    background: linear-gradient(180deg, rgba(26,50,76,.94), rgba(12,27,46,.94));
+    border: 1px solid #3d6184; border-radius: 14px; padding: 10px 12px;
+    box-shadow: 0 6px 20px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,214,140,.14);
+  }
+  .panel h2 { font-size: 13px; letter-spacing: 3px; color: #ffd98a; text-transform: uppercase; font-family: Verdana, sans-serif; margin-bottom: 7px; }
+  #minimapCanvas { display: block; width: 100%; border-radius: 8px; background: #071120; border: 1px solid rgba(120,170,205,.3); }
+  #objective { font-size: 16.5px; line-height: 1.45; color: #f6ead0; min-height: 48px; }
+  #objective b { color: #8ff0b3; }
+  #objective .keyWord { color: #ffd166; }
+  .btnRow { display: flex; gap: 8px; }
+  button {
+    font-family: Verdana, sans-serif; font-size: 13.5px; font-weight: bold; letter-spacing: .4px;
+    color: #2a1a05; background: linear-gradient(180deg, #ffe1a0, #ffb84d);
+    border: 1px solid #a96f1e; border-radius: 10px; padding: 9px 10px; cursor: pointer; flex: 1;
+    box-shadow: 0 3px 0 #7c4f10, 0 6px 14px rgba(0,0,0,.35);
+  }
+  button:hover { filter: brightness(1.07); }
+  button:active { transform: translateY(2px); box-shadow: 0 1px 0 #7c4f10; }
+  button.ghost { background: linear-gradient(180deg, #2c4f72, #1a3653); color: #dceef8; border-color: #4d7ba3; box-shadow: 0 3px 0 #0d2036; }
+  button:disabled { opacity: .45; cursor: default; transform: none; }
+  #legend { font-size: 13.5px; line-height: 1.75; color: #cfe2ee; font-family: Verdana, sans-serif; }
+  #legend .sw { display: inline-block; width: 13px; height: 13px; border-radius: 3px; margin-right: 7px; vertical-align: -1px; border: 1px solid rgba(255,255,255,.35); }
+  #toast {
+    position: absolute; left: 50%; top: 22px; transform: translateX(-50%) translateY(-8px);
+    background: rgba(8,20,36,.92); border: 1px solid #ffb84d; color: #ffe9b0;
+    font-size: 19px; padding: 9px 22px; border-radius: 999px; opacity: 0; pointer-events: none;
+    transition: opacity .25s, transform .25s; white-space: nowrap; z-index: 6;
+    box-shadow: 0 8px 26px rgba(0,0,0,.5);
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .overlay {
+    position: absolute; inset: 0; z-index: 8; display: none;
+    align-items: center; justify-content: center;
+    background: radial-gradient(700px 460px at 50% 42%, rgba(20,44,70,.82), rgba(4,10,20,.93));
+  }
+  .overlay.open { display: flex; }
+  .card {
+    width: 620px; max-width: 92%; text-align: center; padding: 34px 44px 30px;
+    background: linear-gradient(180deg, rgba(30,56,84,.97), rgba(13,29,49,.97));
+    border: 1px solid #c9973f; border-radius: 20px;
+    box-shadow: 0 24px 60px rgba(0,0,0,.65), inset 0 1px 0 rgba(255,225,160,.35), 0 0 60px rgba(255,170,60,.14);
+  }
+  .card .bigFlame { font-size: 52px; filter: drop-shadow(0 0 18px #ffb347); line-height: 1; }
+  .card h1 { font-size: 54px; letter-spacing: 4px; color: #ffd98a; text-shadow: 0 0 26px rgba(255,170,60,.6); margin: 6px 0 4px; }
+  .card h2 { font-size: 38px; letter-spacing: 2px; color: #ffd98a; text-shadow: 0 0 20px rgba(255,170,60,.55); margin-bottom: 6px; }
+  .card .tagline { font-style: italic; font-size: 17.5px; color: #a9cddd; margin-bottom: 16px; }
+  .card p.how { font-size: 16.5px; line-height: 1.65; color: #f2e6cb; text-align: left; margin: 0 auto 8px; max-width: 500px; }
+  .card p.how b { color: #ffd166; }
+  .card p.how .gate { color: #8ff0b3; font-weight: bold; }
+  .keys { display: inline-block; font-family: Verdana, sans-serif; font-size: 12.5px; font-weight: bold;
+    background: #0d2138; border: 1px solid #4d7ba3; border-bottom-width: 3px; border-radius: 6px; padding: 1px 7px; color: #dceef8; }
+  .levelPick { display: flex; gap: 7px; justify-content: center; margin: 14px 0 4px; flex-wrap: wrap; }
+  .levelPick button { flex: none; padding: 8px 12px; font-size: 12.5px; }
+  .levelPick button.sel { outline: 2px solid #ffe9a3; filter: brightness(1.12); }
+  .bigBtn { font-size: 19px; padding: 13px 34px; border-radius: 13px; flex: none; margin-top: 14px; }
+  .finishStats { display: flex; gap: 10px; justify-content: center; margin: 16px 0 6px; }
+  .finishStats .stat { flex: none; min-width: 118px; padding: 8px 10px; }
+  .finishStats .value { font-size: 30px; }
+  #stars { font-size: 40px; letter-spacing: 8px; color: #ffd166; text-shadow: 0 0 18px rgba(255,190,70,.8); margin: 4px 0 2px; }
+  #stars .dim { color: #3d5570; text-shadow: none; }
+  .card .note { font-size: 14.5px; color: #9fc6d8; font-style: italic; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="hud">
+    <div id="brand"><span class="flame">🏮</span><div><h1>LANTERN DEEP</h1><div id="levelName">Level 1 · The Shallow Halls</div></div></div>
+    <div class="stat"><div class="label">⏱ Time</div><div class="value" id="hudTime">0:00.0</div></div>
+    <div class="stat"><div class="label">👣 Steps</div><div class="value" id="hudSteps">0</div></div>
+    <div class="stat"><div class="label">✨ Fireflies</div><div class="value" id="hudFlies">0<small> / 6</small></div></div>
+    <div class="stat"><div class="label">⭐ Score</div><div class="value" id="hudScore">0</div></div>
+    <div class="stat" id="oilWrap"><div class="label">🏮 Lantern oil</div><div id="oilBarOuter"><div id="oilBar"></div></div></div>
+  </header>
+  <main>
+    <section id="stage">
+      <canvas id="mazeCanvas"></canvas>
+      <div id="toast"></div>
+      <div class="overlay" id="startOverlay">
+        <div class="card">
+          <div class="bigFlame">🏮</div>
+          <h1>LANTERN DEEP</h1>
+          <div class="tagline">Five dark stone mazes. One lantern. One glowing gate in each.</div>
+          <p class="how">Walk with <span class="keys">W A S D</span> or <span class="keys">← ↑ ↓ →</span> — or <b>click a corridor</b> and you will walk there. Your lantern lights only what is near; the <b>map fills in</b> as you explore.</p>
+          <p class="how">Gather <b>fireflies</b> to keep the oil burning, find the <b>brass key</b> for locked doors, mind the <b>cracked tiles</b> and the patrolling <b>wraiths</b> — a wrong turn costs time. Reach the <span class="gate">glowing gate</span> fast, in few steps, for three stars.</p>
+          <p class="how">Stuck? Press <span class="keys">Space</span> for a compass spark that traces the way — you only carry a few.</p>
+          <div class="levelPick" id="levelPick"></div>
+          <button class="bigBtn" id="startBtn">Light the lantern ▶</button>
+          <div class="note">Deeper levels: bigger mazes, dimmer light, locked doors, wraiths.</div>
+        </div>
+      </div>
+      <div class="overlay" id="finishOverlay">
+        <div class="card">
+          <div class="bigFlame">🌟</div>
+          <h2 id="finishTitle">The gate swings open!</h2>
+          <div id="stars">★★★</div>
+          <div class="finishStats">
+            <div class="stat"><div class="label">⏱ Time</div><div class="value" id="finTime">0:00</div></div>
+            <div class="stat"><div class="label">👣 Steps</div><div class="value" id="finSteps">0</div></div>
+            <div class="stat"><div class="label">✨ Fireflies</div><div class="value" id="finFlies">0</div></div>
+            <div class="stat"><div class="label">⭐ Score</div><div class="value" id="finScore">0</div></div>
+          </div>
+          <div class="note" id="finishNote"></div>
+          <div class="btnRow" style="justify-content:center">
+            <button class="bigBtn ghost" id="replayBtn">↺ Replay</button>
+            <button class="bigBtn" id="nextBtn">Next level ▶</button>
+          </div>
+        </div>
+      </div>
+      <div class="overlay" id="pauseOverlay">
+        <div class="card">
+          <div class="bigFlame">🏮</div>
+          <h2>Paused</h2>
+          <div class="tagline">The lantern waits, patient as stone.</div>
+          <button class="bigBtn" id="resumeBtn">Keep walking ▶</button>
+        </div>
+      </div>
+    </section>
+    <aside id="side">
+      <div class="panel">
+        <h2>🗺 Explored map</h2>
+        <canvas id="minimapCanvas" width="532" height="368"></canvas>
+      </div>
+      <div class="panel">
+        <h2>🎯 Objective</h2>
+        <div id="objective">Find the <b>glowing gate</b>.</div>
+      </div>
+      <div class="panel">
+        <div class="btnRow">
+          <button id="compassBtn">🧭 Compass ×3</button>
+          <button class="ghost" id="pauseBtn">⏸ Pause</button>
+        </div>
+        <div class="btnRow" style="margin-top:8px">
+          <button class="ghost" id="restartBtn">↺ Restart</button>
+          <button class="ghost" id="menuBtn">☰ Levels</button>
+          <button class="ghost" id="soundBtn">🔊 Sound</button>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>Legend</h2>
+        <div id="legend">
+          <span class="sw" style="background:#ffd166"></span>You &amp; your lantern<br>
+          <span class="sw" style="background:#3fe08a"></span>The glowing gate (exit)<br>
+          <span class="sw" style="background:#ffe97a"></span>Firefly — refills oil<br>
+          <span class="sw" style="background:#e8a33d"></span>Brass key &amp; locked door<br>
+          <span class="sw" style="background:#b0503c"></span>Cracked tile — costs 5s<br>
+          <span class="sw" style="background:#b9a7e8"></span>Wraith — sends you back
+        </div>
+      </div>
+    </aside>
+  </main>
+</div>
+<script type="module" src="./src/game.js"></script>
+</body>
+</html>
